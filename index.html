@@ -1,3 +1,15 @@
+// 存取密碼：只存在這台裝置的瀏覽器，必須與 Worker 的 Secret「APP_KEY」相同
+function getAppKey() {
+    let k = "";
+    try { k = localStorage.getItem("appKey") || ""; } catch (e) {}
+    if (!k) {
+        k = (prompt("請輸入存取密碼（與 Worker 的 APP_KEY 相同）") || "").trim();
+        if (k) { try { localStorage.setItem("appKey", k); } catch (e) {} }
+    }
+    return k;
+}
+function clearAppKey() { try { localStorage.removeItem("appKey"); } catch (e) {} }
+
 async function analyzeStock() {
     const stockList = document.getElementById("stockInput").value;
     const btn = document.getElementById("analyzeBtn");
@@ -7,6 +19,9 @@ async function analyzeStock() {
 
     if (!stockList.trim()) return alert("請輸入庫存資料");
 
+    const appKey = getAppKey();
+    if (!appKey) return alert("沒有存取密碼，無法分析");
+
     btn.disabled = true;
     btn.innerText = "分析與生成語音中...";
     resultArea.style.display = "none";
@@ -14,11 +29,12 @@ async function analyzeStock() {
     try {
         const response = await fetch(WORKER_URL, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: { "Content-Type": "application/json", "X-App-Key": appKey },
             body: JSON.stringify({ stockList })
         });
 
         if (!response.ok) {
+            if (response.status === 401) clearAppKey(); // 密碼錯誤：清掉，下次重新輸入
             const errData = await response.json();
             throw new Error(errData.error || "伺服器發生錯誤");
         }
